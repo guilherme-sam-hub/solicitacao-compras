@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CriarRequisicaoRequest;
 use App\Mail\CompraExecutada;
+use App\Mail\NotificarAcaoRequisicao;
 use App\Models\Requisicao;
+use App\Models\User;
 use App\States\Requisicao\AguardandoAutorizacao;
 use App\States\Requisicao\EmCompra;
 use App\States\Requisicao\EmCotacao;
@@ -41,6 +43,25 @@ class RequisicaoController extends Controller
 
             return $requisicao;
         });
+
+        $admins = User::query()->where('papel', 'adm')->get();
+        if ($admins->isNotEmpty()) {
+            Mail::to($admins)->queue(new NotificarAcaoRequisicao(
+                $requisicao,
+                "Uma nova requisição foi registrada no sistema (Área: {$requisicao->area}).",
+            ));
+        }
+
+        if ($requisicao->status->equals(PendenteAprovacao::class)) {
+            $aprovadores = User::query()->where('papel', 'aprovador')->get();
+
+            if ($aprovadores->isNotEmpty()) {
+                Mail::to($aprovadores)->queue(new NotificarAcaoRequisicao(
+                    $requisicao,
+                    'Uma nova requisição aguarda sua aprovação.',
+                ));
+            }
+        }
 
         // Redireciona para a tela de "Sucesso" mostrando o protocolo (UUID)
         return redirect()->route('requisicoes.show_public', $requisicao->uuid)
@@ -79,6 +100,15 @@ class RequisicaoController extends Controller
             $requisicao->save();
             $requisicao->status->transitionTo(EmCotacao::class);
         });
+
+        $users = User::query()->where('papel', 'adm')->get();
+
+        if ($users->isNotEmpty()) {
+            Mail::to($users)->queue(new NotificarAcaoRequisicao(
+                $requisicao->refresh(),
+                'A requisição foi aprovada por Paulo e está aberta para cotação.',
+            ));
+        }
 
         return back()->with('sucesso',
             'Solicitação aprovada — cotação liberada para a equipe ADM.');
@@ -124,6 +154,15 @@ class RequisicaoController extends Controller
             $requisicao->status->transitionTo(EmCompra::class);
         });
 
+        $users = User::query()->where('papel', 'adm')->get();
+
+        if ($users->isNotEmpty()) {
+            Mail::to($users)->queue(new NotificarAcaoRequisicao(
+                $requisicao->refresh(),
+                'A requisição foi autorizada por Rafaella e está pronta para compra.',
+            ));
+        }
+
         return back()->with('sucesso',
             'Compra autorizada — processo liberado para a equipe ADM.');
     }
@@ -147,6 +186,17 @@ class RequisicaoController extends Controller
             Mail::to($requisicao->solicitante_email)
                 ->queue((new CompraExecutada($requisicao))->afterCommit());
         });
+
+        $users = User::query()
+            ->whereIn('papel', ['aprovador', 'autorizador'])
+            ->get();
+
+        if ($users->isNotEmpty()) {
+            Mail::to($users)->queue(new NotificarAcaoRequisicao(
+                $requisicao->refresh(),
+                "A compra da requisição #{$requisicao->id} foi finalizada e a baixa foi dada.",
+            ));
+        }
 
         return back()->with('sucesso',
             'Solicitação finalizada — e-mail de notificação colocado na fila.');

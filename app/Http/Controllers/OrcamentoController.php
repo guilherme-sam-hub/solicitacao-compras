@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\NotificarAcaoRequisicao;
 use App\Models\Requisicao;
+use App\Models\User;
 use App\States\Requisicao\AguardandoAutorizacao;
 use App\States\Requisicao\EmCotacao;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 class OrcamentoController extends Controller
 {
@@ -62,6 +65,15 @@ class OrcamentoController extends Controller
 
             $requisicao->status->transitionTo(AguardandoAutorizacao::class);
         });
+
+        $users = User::query()->where('papel', 'autorizador')->get();
+
+        if ($users->isNotEmpty()) {
+            Mail::to($users)->queue(new NotificarAcaoRequisicao(
+                $requisicao->refresh(),
+                'A cotação foi encerrada e a requisição aguarda sua autorização.',
+            ));
+        }
 
         return back()->with('sucesso',
             'Cotação encerrada — aguardando autorização.');
