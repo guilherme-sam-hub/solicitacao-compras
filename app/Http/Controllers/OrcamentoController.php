@@ -69,10 +69,10 @@ class OrcamentoController extends Controller
         $users = User::query()->where('papel', 'autorizador')->get();
 
         if ($users->isNotEmpty()) {
-            Mail::to($users)->queue((new NotificarAcaoRequisicao(
+            Mail::to($users)->queue(new NotificarAcaoRequisicao(
                 $requisicao->refresh(),
-                'A cotação foi encerrada e a requisição aguarda sua autorização (Etapa 4).',
-            ))->afterCommit());
+                'A cotação foi encerrada e a requisição aguarda sua autorização.',
+            ));
         }
 
         return back()->with('sucesso',

@@ -44,14 +44,22 @@ class RequisicaoController extends Controller
             return $requisicao;
         });
 
-        if ($requisicao->status->equals(PendenteAprovacao::class)) {
-            $users = User::query()->where('papel', 'aprovador')->get();
+        $admins = User::query()->where('papel', 'adm')->get();
+        if ($admins->isNotEmpty()) {
+            Mail::to($admins)->queue(new NotificarAcaoRequisicao(
+                $requisicao,
+                "Uma nova requisição foi registrada no sistema (Área: {$requisicao->area}).",
+            ));
+        }
 
-            if ($users->isNotEmpty()) {
-                Mail::to($users)->queue((new NotificarAcaoRequisicao(
+        if ($requisicao->status->equals(PendenteAprovacao::class)) {
+            $aprovadores = User::query()->where('papel', 'aprovador')->get();
+
+            if ($aprovadores->isNotEmpty()) {
+                Mail::to($aprovadores)->queue(new NotificarAcaoRequisicao(
                     $requisicao,
-                    'Uma nova requisição aguarda sua aprovação (Etapa 2).',
-                ))->afterCommit());
+                    'Uma nova requisição aguarda sua aprovação.',
+                ));
             }
         }
 
@@ -96,10 +104,10 @@ class RequisicaoController extends Controller
         $users = User::query()->where('papel', 'adm')->get();
 
         if ($users->isNotEmpty()) {
-            Mail::to($users)->queue((new NotificarAcaoRequisicao(
+            Mail::to($users)->queue(new NotificarAcaoRequisicao(
                 $requisicao->refresh(),
-                'Uma requisição foi aprovada e está aberta para cotação (Etapa 3).',
-            ))->afterCommit());
+                'A requisição foi aprovada por Paulo e está aberta para cotação.',
+            ));
         }
 
         return back()->with('sucesso',
@@ -149,10 +157,10 @@ class RequisicaoController extends Controller
         $users = User::query()->where('papel', 'adm')->get();
 
         if ($users->isNotEmpty()) {
-            Mail::to($users)->queue((new NotificarAcaoRequisicao(
+            Mail::to($users)->queue(new NotificarAcaoRequisicao(
                 $requisicao->refresh(),
-                'A requisição foi autorizada e está pronta para o processo de compra (Etapa 5).',
-            ))->afterCommit());
+                'A requisição foi autorizada por Rafaella e está pronta para compra.',
+            ));
         }
 
         return back()->with('sucesso',
@@ -178,6 +186,17 @@ class RequisicaoController extends Controller
             Mail::to($requisicao->solicitante_email)
                 ->queue((new CompraExecutada($requisicao))->afterCommit());
         });
+
+        $users = User::query()
+            ->whereIn('papel', ['aprovador', 'autorizador'])
+            ->get();
+
+        if ($users->isNotEmpty()) {
+            Mail::to($users)->queue(new NotificarAcaoRequisicao(
+                $requisicao->refresh(),
+                "A compra da requisição #{$requisicao->id} foi finalizada e a baixa foi dada.",
+            ));
+        }
 
         return back()->with('sucesso',
             'Solicitação finalizada — e-mail de notificação colocado na fila.');
