@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CriarRequisicaoRequest;
 use App\Mail\CompraExecutada;
+use App\Mail\NotificarAcaoRequisicao;
 use App\Models\Requisicao;
+use App\Models\User;
 use App\States\Requisicao\AguardandoAutorizacao;
 use App\States\Requisicao\EmCompra;
 use App\States\Requisicao\EmCotacao;
@@ -41,6 +43,17 @@ class RequisicaoController extends Controller
 
             return $requisicao;
         });
+
+        if ($requisicao->status->equals(PendenteAprovacao::class)) {
+            $users = User::query()->where('papel', 'aprovador')->get();
+
+            if ($users->isNotEmpty()) {
+                Mail::to($users)->queue((new NotificarAcaoRequisicao(
+                    $requisicao,
+                    'Uma nova requisição aguarda sua aprovação (Etapa 2).',
+                ))->afterCommit());
+            }
+        }
 
         // Redireciona para a tela de "Sucesso" mostrando o protocolo (UUID)
         return redirect()->route('requisicoes.show_public', $requisicao->uuid)
@@ -79,6 +92,15 @@ class RequisicaoController extends Controller
             $requisicao->save();
             $requisicao->status->transitionTo(EmCotacao::class);
         });
+
+        $users = User::query()->where('papel', 'adm')->get();
+
+        if ($users->isNotEmpty()) {
+            Mail::to($users)->queue((new NotificarAcaoRequisicao(
+                $requisicao->refresh(),
+                'Uma requisição foi aprovada e está aberta para cotação (Etapa 3).',
+            ))->afterCommit());
+        }
 
         return back()->with('sucesso',
             'Solicitação aprovada — cotação liberada para a equipe ADM.');
@@ -123,6 +145,15 @@ class RequisicaoController extends Controller
             $requisicao->save();
             $requisicao->status->transitionTo(EmCompra::class);
         });
+
+        $users = User::query()->where('papel', 'adm')->get();
+
+        if ($users->isNotEmpty()) {
+            Mail::to($users)->queue((new NotificarAcaoRequisicao(
+                $requisicao->refresh(),
+                'A requisição foi autorizada e está pronta para o processo de compra (Etapa 5).',
+            ))->afterCommit());
+        }
 
         return back()->with('sucesso',
             'Compra autorizada — processo liberado para a equipe ADM.');
