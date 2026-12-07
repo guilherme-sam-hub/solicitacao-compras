@@ -1,0 +1,41 @@
+# =============================================================================
+# DEPENDÊNCIAS E BUILDS
+# =============================================================================
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/storage/*.key
+/vendor
+.phpunit.result.cache
+.phpunit.cache
+
+# =============================================================================
+# AMBIENTE (Nunca versione .env real)
+# =============================================================================
+.env
+.env.backup
+.env.production
+.env.local
+
+# =============================================================================
+# SISTEMA E IDEs (Mac/Linux/Windows/JetBrains/VSCode)
+# =============================================================================
+.DS_Store
+Thumbs.db
+.idea
+.vscode
+*.swp
+
+# =============================================================================
+# FERRAMENTAS DE IA E AGENTES (Configurações locais)
+# =============================================================================
+.agents/
+.claude/
+.junie/
+.zed/
+.cursor/
+.mcp.json
+AGENTS.md
+CLAUDE.md
+boost.json
